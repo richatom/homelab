@@ -1,0 +1,34 @@
+name: pihole
+
+services:
+  pihole:
+    image: ${PIHOLE_IMAGE:-pihole/pihole:2026.11.0}
+    container_name: pihole
+    hostname: pihole
+    restart: unless-stopped
+    ports:
+      # DNS must be reachable by LAN clients. No router port-forward exists.
+      - "53:53/tcp"
+      - "53:53/udp"
+      # Admin UI is loopback-only; Tailscale Serve terminates HTTPS.
+      # Access it on the server at http://127.0.0.1:8081/admin/
+      - "127.0.0.1:8081:80/tcp"
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD:?set PIHOLE_PASSWORD in .env}
+      FTLCONF_dns_upstreams: ${PIHOLE_UPSTREAMS:-1.1.1.1;9.9.9.9}
+      # Required with Docker's default bridge network.
+      FTLCONF_dns_listeningMode: ALL
+      FTLCONF_dns_domain: ${PIHOLE_DOMAIN:-lan}
+    volumes:
+      # This directory holds pihole.toml, gravity.db, and the blocklists.
+      - ./etc-pihole:/etc/pihole
+    healthcheck:
+      # Same check the image uses: ask the local FTL instance for pi.hole.
+      test: ["CMD-SHELL", "dig +short +norecurse +retry=0 @127.0.0.1 pi.hole >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    security_opt:
+      - no-new-privileges:true

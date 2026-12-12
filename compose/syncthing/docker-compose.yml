@@ -1,0 +1,27 @@
+name: syncthing
+
+services:
+  syncthing:
+    image: ${SYNCTHING_IMAGE:-syncthing/syncthing:2.1.7}
+    container_name: syncthing
+    hostname: thinkpad-syncthing
+    restart: unless-stopped
+    # Host networking is required for LAN discovery. Bridge mode hides the
+    # host's LAN address and pushes sync through a relay.
+    network_mode: host
+    environment:
+      PUID: ${PUID:-1001}
+      PGID: ${PGID:-1001}
+      UMASK: "002"
+      TZ: ${TZ:-Etc/UTC}
+      # GUI and REST API on loopback only.
+      STGUIADDRESS: ${SYNCTHING_GUI_ADDRESS:-127.0.0.1:8384}
+    volumes:
+      # Configuration and synchronized folders, owned by PUID:PGID.
+      - ${SYNCTHING_VOLUME:-/srv/syncthing}:/var/syncthing
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fkLsS -m 2 127.0.0.1:8384/rest/noauth/health | grep -o OK || exit 1"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 30s
